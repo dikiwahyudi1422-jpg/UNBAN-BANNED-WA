@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "SystemSetting": {
+      "title": "System Setting",
+      "description": "Global application configuration",
+      "type": "object",
+      "properties": {
+        "isMaintenance": {
+          "type": "boolean",
+          "description": "Whether the app is in maintenance mode"
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "description": "Message to show during maintenance"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["isMaintenance"]
+    },
+    "Log": {
+      "title": "Log",
+      "description": "Firestore error log entry",
+      "type": "object",
+      "properties": {
+        "error": { "type": "string" },
+        "operationType": { "type": "string" },
+        "path": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "authInfo": { "type": "object" }
+      },
+      "required": ["error", "operationType", "timestamp"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Registered application user profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "premiumExpiry": { "type": "string", "format": "date-time" },
+        "lastLogin": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "User claim of payment for VIP upgrade",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userName": { "type": "string" },
+        "planType": { "type": "string", "enum": ["7_DAYS", "PERMANENT"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "userEmail", "status", "createdAt", "planType", "amount"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": "SystemSetting",
+      "description": "Collection for global settings"
+    },
+    "/logs/{logId}": {
+      "schema": "Log",
+      "description": "System error logs"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Registered user profiles"
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": "PaymentRequest",
+      "description": "VIP upgrade requests"
+    }
+  }
+}

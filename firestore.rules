@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'dikiwahyudi1422@gmail.com' ||
+        request.auth.token.email == 'hydickyy577@gmail.com'
+      );
+    }
+    
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidSystemSetting(data) {
+      return data.keys().hasAll(['isMaintenance']) &&
+             data.isMaintenance is bool &&
+             (!data.keys().contains('maintenanceMessage') || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 500)) &&
+             (!data.keys().contains('updatedAt') || data.updatedAt is string);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 256 &&
+             (!data.keys().contains('displayName') || (data.displayName is string && data.displayName.size() <= 128)) &&
+             (!data.keys().contains('photoURL') || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+             (!data.keys().contains('isPremium') || data.isPremium is bool);
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll(['uid', 'userEmail', 'status', 'createdAt', 'planType', 'amount']) &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 256 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.planType in ['7_DAYS', 'PERMANENT'] &&
+             data.amount is number &&
+             data.createdAt is string;
+    }
+
+    match /logs/{logId} {
+      allow create: if true;
+      allow read, delete: if isAdmin();
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if isEmailVerified() && 
+                    isValidId(userId) &&
+                    request.auth.uid == userId && 
+                    isValidUser(incoming()) && 
+                    incoming().isPremium == false; 
+      allow update: if (isEmailVerified() && 
+                    request.auth.uid == userId && 
+                    isValidUser(incoming()) &&
+                    incoming().isPremium == existing().isPremium &&
+                    incoming().createdAt == existing().createdAt) || isAdmin(); 
+      allow delete: if isAdmin();
+      allow list: if isAdmin();
+    }
+
+    // Payment Requests
+    match /paymentRequests/{requestId} {
+      allow create: if isEmailVerified() && 
+                    isValidId(requestId) &&
+                    incoming().uid == request.auth.uid && 
+                    incoming().status == 'pending' &&
+                    isValidPaymentRequest(incoming());
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Settings collection
+    match /settings/{settingId} {
+      allow read: if true;
+      
+      allow create: if isAdmin() && isValidId(settingId) && isValidSystemSetting(incoming());
+
+      allow update: if isAdmin() && isValidId(settingId) && isValidSystemSetting(incoming()) &&
+         incoming().diff(existing()).affectedKeys().hasAny(['isMaintenance', 'maintenanceMessage', 'updatedAt']);
+    }
+  }
+}
